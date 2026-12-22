@@ -1,119 +1,28 @@
-# Capacity-audit manuscript: independent verification
+# Capacity-audit verification artifact
 
-This repository contains the code used to independently re-check the numbers in
-the manuscript **“How Many Calls Is a Ranking Worth? Capacity-Constrained
-Evaluation of Dropout Prediction.”**
+Manuscript: **"How Many Calls Is a Ranking Worth? Capacity-Constrained Evaluation of Dropout Prediction"** (IEEE Access, Access-2026-58773).
 
-The verification is deliberately independent of the paper's internal registry:
-it does **not** read `00_ARCH/NUMBERS.yaml` or `00_ARCH/KEY_LEDGER.md`.
-Instead it recomputes values from score files, event files, curve files, and
-frozen reports, then checks them against the values printed in
-`build/manuscript.md`.
+This repository contains the OULAD weekly-policy implementation and verification code from the initial submission. Release `v1.3-access-r1` adds revision notes for the resubmission. The manuscript and Supplementary Materials are not posted here yet; they are handled through the journal submission.
 
-## What is verified
+## Revision note (v1.3-access-r1)
 
-1. **Table 1 cohort accounting**
-   - OULAD: 32,593 enrollments, 15,889 test-presentation panel, 3,264 panel
-     withdrawals, 2,688 reachable, 13.0-week horizon, 22 full / 13 panel
-     presentations.
-   - XuetangX: 157,943 enrollments, 134,032 panel, 96,081 positives, 72,094
-     reachable, 3.1-week horizon, 247 full / 246 panel courses.
-   - KDD: 120,542 enrollments, 95,581 positives, 44,777 reachable, 2.7-week
-     horizon, 39 courses.
-2. **Discrimination**
-   - OULAD AUC 0.6639 (F1) and 0.6815 (F2), recomputed from
-     `oulad_scores.csv` (`q` vs `y`).
-   - XuetangX pooled AUC 0.7032 and course median 0.6669, recomputed from
-     `xtx_scores_clean.csv`.
-3. **Peaks and capture**
-   - 0.9-plateau midpoint, peak height, and capture at a 5% weekly rate,
-     recomputed from the OULAD and XuetangX curve files.
-   - OULAD peaks 0.0384 / 0.0385, heights 0.1400 / 0.1691.
-   - XuetangX peak 0.2722, height 0.0615.
-4. **Operational ratios**
-   - 14.75 / 17.51 at 1% and 6.66 / 7.91 at 5%, recomputed from the curves.
-5. **Swap decomposition**
-   - Base 0.431 from `decision_map.csv`; swap 0.200 from
-     `full_swap.json`; observed 0.2722 from the XuetangX curve.
-   - Input effect -0.231, mechanical effect +0.0722, net -0.1588.
-6. **KDD dry run**
-   - Predicted mid 0.4499, band [0.3099, 0.5899], observed mid 0.4114,
-     observed 90% interval [0.3076, 0.4448], containment gap 0.0023.
-7. **Figure integrity**
-   - SHA256 of every figure in `10_PAPER/figs/fig_manifest.json`.
-   - SHA256 of the data files listed under that manifest.
-8. **Manuscript claims**
-   - Presence of the key Table 1 / peak / dry-run values in
-     `build/manuscript.md`.
+Release `v1.2-m2-m8` is retained unchanged as the initial-submission snapshot. Some values in that snapshot and in its README/outputs are superseded by the completed analyses in the revision:
 
-## What is not verified
+- **Completed 2x2 swap decomposition (unified protocol):** base 0.428 (height 0.1096), swap 0.196 (0.1277), observed 0.272 (0.0615); interaction +0.0766 in position [0.0571, 0.0973] and -0.0662 in height [-0.0741, -0.0571]. The earlier three-cell note (base 0.431, swap 0.200) used different functionals and is superseded.
+- **Main peaks:** OULAD pooled peak 0.0385 (cluster-t 95% CI [0.0346, 0.0423]), height 0.1568 [0.1176, 0.1961]; XuetangX peak 0.2722, height 0.0615.
+- **Module-level sensitivity (OULAD, 13 presentations in 7 modules):** leave-one-module-out peak 0.0366-0.0394 (height 0.142-0.180); seven-module cluster bootstrap (2,000 resamples) 95% percentile intervals 0.0330-0.0419 (position) and 0.115-0.209 (height). Primary inference remains at the presentation level.
+- **Budget definitions:** nominal (N), tail-matched (M-tail), proportional matched-budget (M-prop), and fixed total budget (F) are distinct; M-prop is a matched-budget counterfactual, not a general bound.
 
-- **KDD AUC 0.7316** is read from the frozen prediction report
-  (`04_PREMIUM/reports/kdd_prediction.json`); the raw KDD score file is not
-  part of this repository. The AUC is therefore a report-level check, not a
-  raw-score recomputation.
-- **Raw KDD logs / OULAD VLE logs** are not redistributed. The repository
-  starts from the frozen event/score tables.
-- **Figure pixels** are not re-rendered. The figure hashes and the underlying
-  numerical files are checked; visual regeneration is outside this script.
+## Repository contents
 
-## Data layout
+- `artifact/code/01_who_oulad.py` — OULAD weekly policy implementation (top-k and random arms; static-roster capacity rule and delivery gate).
+- `artifact/naive/` — naive baseline checks (cumulative activity and recency).
+- `artifact/data/` — frozen OULAD tables used by the initial verification.
+- `verify.py`, `outputs/` — initial independent verification script and reports (from the v1.2 snapshot; see the revision note above for superseded values).
+- `data_manifest.json`, `artifact/*MANIFEST.sha256` — frozen input/code manifests.
 
-The script expects the project root containing:
+## Scope and limitations
 
-```
-01_DATA/data/oulad_events.csv
-01_DATA/data/xtx_train_truth.csv
-01_DATA/data/xtx_agg_train.csv
-01_DATA/data/kdd_events_train.csv
-04_PREMIUM/data/delta_who_oulad.csv
-04_PREMIUM/data/delta_who_xtx_clean.csv
-04_PREMIUM/data/decision_map.csv
-04_PREMIUM/reports/full_swap.json
-04_PREMIUM/reports/kdd_prediction.json
-04_PREMIUM/reports/kdd_observation.json
-05_SIGNAL/data/oulad_scores.csv
-05_SIGNAL/data/xtx_scores_clean.csv
-10_PAPER/figs/fig_manifest.json
-build/manuscript.md
-```
-
-The hashes and sizes of these inputs are in `data_manifest.json`; the script verifies them before recomputation.
-
-## Run
-
-```bash
-python -m pip install -r requirements.txt
-python verify.py --data-root /path/to/new_20261030
-```
-
-Outputs:
-
-- `outputs/verification_report.json`
-- `outputs/verification_report.md`
-
-A run exits with code 1 if any check fails.
-
-## Result
-
-The committed run reports **92 checks, 92 PASS, 0 WARN, 0 FAIL**.
-
-## Notes on two accounting choices
-
-- The OULAD panel (15,889) is the union of the two **test** presentations
-  (13 of 22); it is not all 32,593 enrollments. Table 1 states this in its
-  note.
-- XuetangX has 247 courses in the full extraction and 246 in the analysis
-  panel; Table 1 now reports both columns.
-
-## License
-
-Code: MIT. Data are governed by the original dataset terms (OULAD, XuetangX,
-KDD Cup 2015).
-
-
-## Artifact (M2 + M8)
-
-- artifact/code/01_who_oulad.py reproduces who_oulad_raw.csv at SHA-256 17911f...
-- artifact/naive/ contains the cumulative-activity and recency baseline audit.
-- Release: https://github.com/keltis8012/capacity-audit-verification/releases
+- The repository does not redistribute raw XuetangX data (subject to platform terms) or raw OULAD VLE logs; it starts from frozen score/event tables.
+- The revision's fixed-seed settings and new within-platform, budget-equivalence, swap and cluster analyses are documented in the manuscript and Supplementary Materials; scripts and derived outputs are available from the authors subject to the data terms.
+- The manuscript PDF and Supplementary PDF are not uploaded here at this stage; they will be handled after acceptance.
